@@ -1,0 +1,10 @@
+# made from the original game or by the build: never publish
+original/
+assets/
+build/
+debug.keystore
+*.apk
+__pycache__/
+.DS_Store
+.claude/
+.idea/

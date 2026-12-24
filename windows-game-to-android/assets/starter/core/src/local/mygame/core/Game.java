@@ -1,0 +1,95 @@
+package local.mygame.core;
+
+import java.util.Random;
+
+/**
+ * A stand-in: a square that walks to where it is tapped and picks up coins. It is here so that the app, the checks
+ * and the robot all run on day one. Replace the inside; the public methods are what GameView and the checks call.
+ */
+public final class Game {
+    /** The original's own screen size. Everything is drawn in these units. */
+    public static final int W = 640, H = 432;
+    private static final int TILE = 40, COLS = 14, ROWS = 8, STEP_MS = 120;
+
+    private final Platform p;
+    /** One source of random numbers, handed in, so a check can use the original's own generator or replay a game. */
+    private final Random rnd;
+    private int vw = W, x = 2, y = 2, goalX = 2, goalY = 2, coinX = 9, coinY = 5, coins, pad = -1, wait;
+
+    public Game(Platform p) { this(p, new Random()); }
+
+    public Game(Platform p, Random rnd) {
+        this.p = p;
+        this.rnd = rnd;
+        String s = p.fetch("game");
+        if (s != null) {
+            String[] v = s.split(",");
+            goalX = x = Integer.parseInt(v[0]);
+            goalY = y = Integer.parseInt(v[1]);
+            coinX = Integer.parseInt(v[2]);
+            coinY = Integer.parseInt(v[3]);
+            coins = Integer.parseInt(v[4]);
+        }
+    }
+
+    public void save() { p.store("game", x + "," + y + "," + coinX + "," + coinY + "," + coins); }
+
+    public void setViewWidth(int width) { vw = Math.max(W, width); }
+    public int viewWidth() { return vw; }
+    public int heroX() { return x; }
+    public int heroY() { return y; }
+    public int coins() { return coins; }
+
+    public void tick(int ms) {
+        wait -= ms;
+        if (wait > 0) return;
+        int dx = Integer.signum(goalX - x), dy = Integer.signum(goalY - y);
+        if (pad >= 0) {
+            dx = pad == 0 || pad == 4 ? 0 : pad < 4 ? 1 : -1;
+            dy = pad == 2 || pad == 6 ? 0 : pad > 2 && pad < 6 ? 1 : -1;
+        }
+        int nx = Math.max(0, Math.min(COLS - 1, x + dx)), ny = Math.max(0, Math.min(ROWS - 1, y + dy));
+        if (nx == x && ny == y) return;
+        x = nx;
+        y = ny;
+        wait = STEP_MS;
+        if (x == coinX && y == coinY) {
+            coins++;
+            coinX = rnd.nextInt(COLS);
+            coinY = rnd.nextInt(ROWS);
+        }
+    }
+
+    public void render() {
+        p.fillRect(0, 0, vw, H, 0xFF101820);
+        int left = (vw - COLS * TILE) / 2, top = 70;
+        for (int i = 0; i < COLS * ROWS; i++)
+            p.fillRect(left + i % COLS * TILE, top + i / COLS * TILE, TILE - 1, TILE - 1, 0xFF22303C);
+        p.fillRect(left + coinX * TILE + 14, top + coinY * TILE + 14, 11, 11, 0xFFE8C040);
+        p.fillRect(left + x * TILE + 6, top + y * TILE + 4, 27, 31, 0xFF60C0F0);
+        p.drawText("Coins " + coins, 12, 30, 18, 0xFFFFFFFF);
+        p.drawText("Tap a tile to walk", vw - 12 - p.textWidth("Tap a tile to walk", 18), 30, 18, 0xFFB0C0D0);
+    }
+
+    // ----- touch: every finger has its own number, so one thumb can steer while the other presses -----
+    public void fingerDown(int id, int sx, int sy, boolean first) {
+        int left = (vw - COLS * TILE) / 2, cx = Math.floorDiv(sx - left, TILE), cy = Math.floorDiv(sy - 70, TILE);
+        if (cx < 0 || cy < 0 || cx >= COLS || cy >= ROWS) return;
+        goalX = cx;
+        goalY = cy;
+    }
+
+    public void fingerMove(int id, int sx, int sy) { }
+    public void fingerUp(int id) { }
+    public void fingersGone() { }
+
+    /** A direction held on a keyboard: 0 is up, then clockwise; -1 for none. */
+    public void setPad(int direction) {
+        pad = direction;
+        goalX = x;
+        goalY = y;
+    }
+
+    public void actionKey() { }
+    public void textEntered(String text) { }
+}
