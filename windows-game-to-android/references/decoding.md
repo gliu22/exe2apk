@@ -4,13 +4,16 @@
 
 | What | How |
 |---|---|
-| Code | `objdump -d --x86-asm-syntax=intel --no-show-raw-insn GAME.EXE > asm.txt` (LLVM's objdump, as on a Mac) |
+| Code | `python3 -I scripts/exe_tools.py listing GAME.EXE asm.txt` (needs LLVM's objdump, as on a Mac) |
 | Texts | `python3 -I scripts/exe_tools.py strings GAME.EXE <encoding> > strings.txt` (cp1252, cp932, big5, gbk...) |
 | Pictures | find the code that opens the file, read its unpacking loop, build a converter from `scripts/pictures.py` |
 | Sounds | old WAVs are often MS ADPCM, which Android may not play: make plain 16-bit WAV (`scripts/convert_sounds.py`) |
 | Music | MIDI plays on Android as it is; CD tracks become OGG and are far larger |
 | Tables | find where the code reads them, note the size of a record and each field, then `scripts/read_table.py` |
 
+- If the game keeps its files in a few archives of simple formats, let the Java code read the player's own files
+  directly and skip the converter: nothing of the game goes into the APK. Then decode every file, not a sample: a few
+  odd ones often have a shorter header. A sheet of pictures is still needed.
 - Write down the SHA-256 of the exe. Another version has other addresses, and everything noted would be silently wrong.
 - Look at a sheet of all converted pictures: a wrong palette or a one-pixel shift shows at once.
 - One script rebuilds all assets from the originals. Never mend an asset by hand. Rebuild into an empty folder now and
@@ -31,10 +34,14 @@ start with a list of names, places and sizes. Read the loader rather than trying
 
 One document per system, each line with its address written as `0x401230`, because `unread` looks for that form.
 
+    python3 -I scripts/exe_tools.py look asm.txt strings.txt s:401230:4015a0 c:401230 t:damage
     python3 -I scripts/exe_tools.py show asm.txt strings.txt 0x401230 0x4015a0
     python3 -I scripts/exe_tools.py callers asm.txt 0x401230
     python3 -I scripts/exe_tools.py unread asm.txt strings.txt docs/ core/
     python3 -I scripts/exe_tools.py missing strings.txt core/
+
+For a big exe use `look`, with many questions in one call: `show` and `callers` read the whole listing again each time.
+The game's own data tables name things: their line order often gives the numbers of creatures, spells and items.
 
 A good order. Leave out what the game does not have:
 

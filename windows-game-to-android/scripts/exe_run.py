@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run single calculations of an old 32-bit Windows game on any computer, to compare a port with the original.
 
-It carries out the instructions of an objdump listing in plain Python: whole-number code only, no Windows, nothing
-to install. Good for damage, chances, prices, level growth, random rolls and item tables. Not for drawing or sound.
+It carries out the instructions of an objdump listing in plain Python: whole numbers and the common floating-point
+(x87) instructions, no Windows, nothing to install. Good for damage, chances, prices, level growth, random rolls and item tables. Not for drawing or sound.
 
     from exe_run import Exe
     exe = Exe('GAME.EXE', 'asm.txt')
@@ -10,10 +10,12 @@ to install. Good for damage, chances, prices, level growth, random rolls and ite
     power = exe.call(0x401230, 3, 12)             # cdecl arguments; ecx=... for a C++ object
     who = exe.alloc(0x90); exe.w8(who + 0x12, 2)  # build a record in memory and pass its address
     exe.hook(0x402340, lambda e: 0)               # skip a call that draws or plays something
+    exe.hook(0x402400, lambda e: 1, pops=8)       # the same where the function ends in "ret 8"
+    exe.hook(0x403000, Exe.ftol)                  # the C library's float to integer (fldcw, fistp): always hook it
 
 From the command line, to try one function:  python3 -I exe_run.py GAME.EXE asm.txt 0x401230 3 12
 
-It stops with an error at anything it does not know (floating point, a Windows call) instead of guessing. Hook that
+It stops with an error at anything it does not know (rarer floating point, a Windows call) instead of guessing. Hook that
 call, or start at a smaller function. Make the listing with:
     objdump -d --x86-asm-syntax=intel --no-show-raw-insn GAME.EXE > asm.txt
 """
@@ -48,6 +50,7 @@ class Exe:
         self.ready = {}
         self.r = dict.fromkeys(R32, 0)
         self.heap = HEAP
+        self.st, self.sw = [], 0      # floating-point stack and status; doubles, as Microsoft's C sets them
         self.z = self.s = self.c = self.o = self.p = self.back = False
 
     def list(self, lines):
@@ -93,9 +96,20 @@ class Exe:
         self.write(at, bytes(n))
         return at
 
-    def hook(self, address, fn):
-        """Call fn(exe) in place of the function there; what it returns becomes eax."""
-        self.hooks[address] = fn
+    def hook(self, address, fn, pops=0):
+        """Call fn(exe) in place of the function there; what it returns becomes eax. pops: the number after its ret."""
+        def run(exe):
+            value, back, r = fn(exe), exe.r32(exe.r['esp']), exe.r
+            r['esp'] = r['esp'] + pops & M32
+            exe.w32(r['esp'], back)
+            return value
+        self.hooks[address] = run if pops else fn
+
+    def ftol(self):
+        """For hook(): truncate the top of the floating-point stack into edx:eax, as the C library's _ftol does."""
+        v = int(self.st.pop())
+        self.r['edx'] = v >> 32 & M32
+        return v
 
     def arg(self, n):
         """Inside a hook: the nth argument on the stack, from 0."""
@@ -167,6 +181,53 @@ class Exe:
             return not CC[cc[1:]](self)
         return CC[cc](self)
 
+    # ----- floating point -----
+    def fmem(self, t, whole):
+        m = re.fullmatch(r'(word|dword|qword) ptr \[(.*)\]', t.strip())
+        if not m:
+            raise NotImplementedError('floating-point operand ' + t)
+        n, where = {'word': 2, 'dword': 4, 'qword': 8}[m.group(1)], self.address(m.group(2), 0)
+        if whole:
+            return lambda: float(signed(self.get(where(), n), n))
+        kind = '<f' if n == 4 else '<d'
+        return (lambda: struct.unpack(kind, self.read(where(), n))[0]), (lambda v: self.write(where(), struct.pack(kind, v)))
+
+    def floating(self, at, t, op, rest):
+        st = self.st
+        if op == 'fild':
+            get = self.fmem(rest, True)
+            return lambda: st.append(get())
+        if op == 'fld' and 'ptr' in rest:
+            get = self.fmem(rest, False)[0]
+            return lambda: st.append(get())
+        if op == 'fld':
+            k = int((re.search(r'\((\d)\)', rest) or [0, 0])[1])
+            return lambda: st.append(st[-1 - k])
+        if op in ('fld1', 'fldz'):
+            return lambda: st.append(1.0 if op == 'fld1' else 0.0)
+        if op in ('fst', 'fstp') and 'ptr' in rest:
+            put = self.fmem(rest, False)[1]
+            return lambda: put(st.pop() if op == 'fstp' else st[-1])
+        if op in ('fchs', 'fabs'):
+            return lambda: st.append(-st.pop() if op == 'fchs' else abs(st.pop()))
+        if op in FLOAT and ('ptr' in rest or rest == 'st(0), st'):
+            get, f = self.fmem(rest, False)[0] if 'ptr' in rest else (lambda: st[-1]), FLOAT[op]
+
+            def calc():
+                b = get()
+                st[-1] = f(st[-1], b)
+            return calc
+        if op in ('fcom', 'fcomp') and 'ptr' in rest:
+            get = self.fmem(rest, False)[0]
+
+            def compare():
+                a, b = st.pop() if op == 'fcomp' else st[-1], get()
+                self.sw = 0x100 if a < b else 0x4000 if a == b else 0
+            return compare
+        if op == 'fnstsw' and rest == 'ax':
+            return lambda: self.r.__setitem__('eax', self.r['eax'] & 0xffff0000 | self.sw)
+        raise NotImplementedError('at 0x%x: %s' % (at, t))
+
     # ----- instructions -----
     def compile(self, at):
         """One instruction as a function; it returns where to go, or None for the next one."""
@@ -188,7 +249,9 @@ class Exe:
             r['esp'] = r['esp'] + 4 & M32
             return v
 
-        if op in ('nop', 'int3'):
+        if op[0] == 'f':
+            return self.floating(at, t, op, rest)
+        if op in ('nop', 'int3', 'wait'):
             return lambda: None
         if op in ('rep', 'repe', 'repne'):
             return self.string(rest.split(' ')[0], op)
@@ -414,6 +477,8 @@ CC = {'e': lambda x: x.z, 'ne': lambda x: not x.z, 's': lambda x: x.s, 'o': lamb
       'b': lambda x: x.c, 'be': lambda x: x.c or x.z, 'l': lambda x: x.s != x.o, 'le': lambda x: x.z or x.s != x.o,
       'ae': lambda x: not x.c, 'a': lambda x: not (x.c or x.z), 'ge': lambda x: x.s == x.o,
       'g': lambda x: not x.z and x.s == x.o}
+FLOAT = {'fadd': lambda a, b: a + b, 'fsub': lambda a, b: a - b, 'fsubr': lambda a, b: b - a,
+         'fmul': lambda a, b: a * b, 'fdiv': lambda a, b: a / b, 'fdivr': lambda a, b: b / a}
 ALL = set(CC) | {'ns', 'no', 'np'}
 
 

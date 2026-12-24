@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Read an old 32-bit Windows game's exe. Run with: python3 -I exe_tools.py <command> ...
 
+  listing <exe> <asm>                      make the code listing (see below)
+  look <asm> <strings> <question>...       many questions in one go, from an index kept beside <asm>; for a big exe:
+                                           s:FROM:TO a stretch, f:ADDR a function, c:ADDR callers, t:WORDS texts
   strings <exe> <encoding>                 every text in the data sections, as "address<TAB>text"
                                            (encodings: big5, cp932 for Japanese, gbk, cp1252)
   show <asm> <strings> <from> <to>         a stretch of code, with the texts it uses written beside it
@@ -8,11 +11,13 @@
   unread <asm> <strings> <folder>...       functions whose addresses no note or source file mentions yet
   missing <strings> <folder>...            texts of the exe not found in the port's files
 
-Make <asm> first:
+Make <asm> first, with listing. It runs LLVM's objdump:
   objdump -d --x86-asm-syntax=intel --no-show-raw-insn GAME.EXE > asm.txt
+objdump refuses some old files ("RVA ... for load config table not found"); listing then blanks that one entry in a
+temporary copy. Code and addresses stay the same.
 "unread" only sees addresses written as 0x401234, so write them that way in notes and comments.
 """
-import bisect, os, re, struct, sys
+import bisect, json, os, re, struct, subprocess, sys, tempfile
 
 NOTES = ('.md', '.txt', '.java', '.kt', '.py', '.json')
 
@@ -62,6 +67,73 @@ def read_asm(path):
 
 def numbers(t):
     return [int(x, 16) for x in re.findall(r'0x([0-9a-f]{6,8})\b', t)]
+
+
+def listing(path, asm):
+    def run(name):
+        with open(asm, 'w') as out:
+            p = subprocess.run(['objdump', '-d', '--x86-asm-syntax=intel', '--no-show-raw-insn', name], stdout=out,
+                               stderr=subprocess.PIPE, text=True)
+        return p.returncode, p.stderr
+    code, said = run(path)
+    if code and 'load config' in said:
+        d = bytearray(open(path, 'rb').read())
+        struct.pack_into('<2I', d, struct.unpack_from('<I', d, 0x3c)[0] + 24 + 96 + 80, 0, 0)
+        with tempfile.TemporaryDirectory() as folder:
+            name = os.path.join(folder, 'copy.exe')
+            with open(name, 'wb') as f:
+                f.write(d)
+            code, said = run(name)
+        print('objdump refused the load-config entry; listed from a copy without it')
+    with open(asm) as f:
+        lines = sum(1 for _ in f)
+    if code or lines < 10:
+        sys.exit('objdump failed: ' + said)
+    print(lines, 'lines')
+
+
+def look(asm, strs, *questions):
+    cache, stamp = asm + '.index.json', [[os.path.getsize(p), os.path.getmtime(p)] for p in (asm, strs)]
+    kept = json.load(open(cache)) if os.path.exists(cache) else {}
+    if kept.get('stamp') != stamp:
+        addrs, code = read_asm(asm)
+        starts = sorted({v for t in code if t.startswith('call 0x') for v in numbers(t)})
+        kept = {'stamp': stamp, 'addrs': addrs, 'code': code, 'starts': starts}
+        with open(cache, 'w') as f:
+            json.dump(kept, f)
+    addrs, code, starts, texts = kept['addrs'], kept['code'], kept['starts'], read_strings(strs)
+
+    def lines(lo, end):
+        for i in range(bisect.bisect_left(addrs, lo), bisect.bisect_left(addrs, end)):
+            if code[i] not in ('nop', 'int3'):
+                print(line(i))
+
+    def line(i):
+        said = ''.join('   ; "%s"' % texts[v][:60] for v in numbers(code[i]) if v in texts)
+        return '%x  %s%s' % (addrs[i], code[i], said)
+    for q in questions:
+        kind, _, rest = q.partition(':')
+        print('=====', q)
+        if kind == 's':
+            lo, hi = (int(v, 16) for v in rest.split(':'))
+            lines(lo, hi + 1)
+        elif kind == 'f':
+            a = int(rest, 16)
+            k = bisect.bisect_right(starts, a)
+            lines(a, starts[k] if k < len(starts) else addrs[-1] + 1)
+        elif kind == 'c':
+            a = int(rest, 16)
+            word = '0x%x' % a
+            for i, t in enumerate(code):
+                if word in t and a in numbers(t):
+                    k = bisect.bisect_right(starts, addrs[i]) - 1
+                    print('  in %x: %s' % (starts[k] if k >= 0 else addrs[0], line(i)))
+        elif kind == 't':
+            for a, t in texts.items():
+                if re.search(rest, t, re.I):
+                    print('  %x  %s' % (a, t[:90]))
+        else:
+            sys.exit('unknown question ' + q)
 
 
 def show(asm, strs, lo, hi):
@@ -124,7 +196,7 @@ def missing(strs, *folders):
 
 
 if __name__ == '__main__':
-    todo = {'strings': strings, 'show': show, 'callers': callers, 'unread': unread, 'missing': missing}
+    todo = {'listing': listing, 'look': look, 'strings': strings, 'show': show, 'callers': callers, 'unread': unread, 'missing': missing}
     if len(sys.argv) < 3 or sys.argv[1] not in todo:
         sys.exit(__doc__)
     todo[sys.argv[1]](*sys.argv[2:])

@@ -7,15 +7,19 @@ thought of. Run all that apply after each batch; put them into the build so they
 ## 1. The original's own arithmetic
 
 `scripts/exe_run.py` carries out the exe's instructions, so both games can be given the same numbers and the same
-random seed, thousands of times; ten thousand comparisons take seconds. It handles whole numbers only: for movement in
-floating point, compare positions with a recording of the original instead.
+random seed, thousands of times; ten thousand comparisons take seconds, in several processes at once. It also does
+the common floating point, in double precision; for whole movements over time compare with a recording instead.
 
 1. Pick a function that only calculates. Find its arguments, the record fields it reads and the seed's address.
 2. In Python, fill records with random values, including the extremes, and write `name inputs seed result` lines.
 3. In the port's checks, give the same inputs and a `Random` whose `nextInt` is the original's generator. For
    Microsoft's C library: `s = s * 214013 + 2531011; return (s >> 16 & 32767) % n;`
 4. Compare every line. Print the first few that differ: usually a rounding, a signed byte, or one roll too many.
-5. Change one input on purpose and see the comparison fail. A check that cannot fail proves nothing.
+5. Field names come from the code that reads them, not from memory. If lines differ only where a certain skill or
+   spell is on, two fields are probably swapped, in the script as easily as in the port. Keep a Java `float` where the
+   original stores a `dword ptr` float, and compare the seed afterwards too. Write down what was hooked away: that
+   part is not compared.
+6. Change one input on purpose and see the comparison fail. A check that cannot fail proves nothing.
 
 A roll in the wrong order shows up here and nowhere else. Hook calls that draw or play sounds.
 

@@ -14,6 +14,11 @@ write down, build, compare with the original, and only then ask a person to play
 - **Look for an easier way first.** An existing engine (ScummVM, OpenRCT2-style remakes, RPG Maker players) or running
   the exe in Winlator may do. Rewrite for real touch controls, a full screen or new languages. This skill fits 32-bit
   Windows programs; for a 16-bit, .NET, Unity or Flash game use tools made for that kind and keep only the method.
+- **Count before promising.** `unread` with an empty `docs/` gives the number of functions. A few hundred is a small
+  game; several thousand (one strategy game had 4314) is a very long project. Say so, say what an existing engine
+  already does, and if the user still wants the rewrite, finish one slice first (one battle, one level) as an APK.
+- **Is the copy good?** Take the exe from the user's own disc or shop download, not from a repackaged one: it may be
+  patched, and then every rule read from it is in doubt. GOG installers unpack with `innoextract` (`-t` tests one).
 - **Rights.** The user needs their own copy. The app holds the game's art and music, so it is for them alone. For a
   public repository read `references/publishing.md`; do that before the first commit, not after.
 - **Set up once:** a permanent folder under git, the original kept read-only in a separate folder that git ignores,
@@ -36,15 +41,16 @@ movement, so that screen size and touch are tried on the real phone in the first
 
 ## What is here
 
-- `scripts/exe_tools.py`: texts of an exe; stretches of code with the texts they use; who calls what; **what nobody has
+- `scripts/exe_tools.py`: the code listing; texts of an exe; stretches of code with the texts they use; who calls what; **what nobody has
   read yet**; texts the port lacks.
-- `scripts/exe_run.py`: **runs the original's own calculations** on any computer, to compare with the port.
+- `scripts/exe_run.py`: **runs the original's own calculations** on any computer, common floating point too, to
+  compare with the port.
 - `scripts/read_table.py`, `pictures.py`, `convert_sounds.py`: tables out of the exe; parts for a picture converter and a
   sheet of all pictures; old WAVs to ones Android plays.
 - `scripts/phone_check.sh`: installs, touches, pauses, kills and reopens the app on an emulator or phone. The sandbox
   often cannot reach `adb`; then give the user the command.
 - `assets/starter/`: a small complete project. Copy it; `bash build.sh test` makes an APK and runs its checks without
-  Gradle. It has the Android side, a desktop stand-in for the phone, a picture watcher (`Watch`), a robot player
+  Gradle (no JDK? JetBrains programs carry one in `Contents/jbr/Contents/Home`). It has the Android side, a desktop stand-in for the phone, a picture watcher (`Watch`), a robot player
   (`Robot`) and a toy `Game` to replace. Rename `local.mygame` first.
 
 ## Fit it to the game
