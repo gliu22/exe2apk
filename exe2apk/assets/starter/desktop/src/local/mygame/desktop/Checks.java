@@ -1,11 +1,13 @@
 package local.mygame.desktop;
 
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.List;
 import java.util.Random;
 import local.mygame.core.Game;
 
-/** Every check that needs no phone. Usage: Checks <assets> <folder for pictures> rules|screens|order|robot */
+/** Every check that needs no phone. Usage: Checks <assets> <folder for pictures> rules|screens|order|looks|robot */
 public final class Checks {
     private static int failed;
 
@@ -24,6 +26,7 @@ public final class Checks {
         if (a[2].equals("rules")) rules(assets);
         if (a[2].equals("screens")) screens(assets, out);
         if (a[2].equals("order")) order(assets);
+        if (a[2].equals("looks")) looks(assets, out);
         if (a[2].equals("robot")) check(new Robot().play(new Walker(assets), 1, 200, 500, 400).report(), "the robot finds nothing wrong");
         if (a[2].equals("robot")) check(new Robot().alone("the hero", new Alone(assets), 1, 50, 1000, 30, 100).report(), "whoever is left alone gets something done");
         System.exit(failed == 0 ? 0 : 1);
@@ -64,6 +67,37 @@ public final class Checks {
         none(early, "a coin is counted when its spark has played");
         none(w.follows("over: box 80ffffff", "shows: \"Coins 1\""), "first the spark, then the number");
         check(g.coins() == 1 && w.story.stream().anyMatch(s -> s.contains(" plays: ")), "the coin was taken and the spark was seen");
+    }
+
+    /** Every state on everything that can have it. Take the names from the game's own list, so that a new one is not forgotten. */
+    static void looks(File assets, File out) throws Exception {
+        Looks l = new Looks(40).look("hero", new Hero(assets), "frozen");
+        l.save(new File(out, "looks.png"));
+        none(l.problems, "every state shows on the figure itself: " + l.seen + " looked at");
+    }
+
+    static final class Hero implements Looks.Figure {
+        private final File assets;
+        private Desktop d;
+        private Game g;
+
+        Hero(File assets) { this.assets = assets; }
+
+        @Override public Rectangle start(String state) {
+            d = new Desktop(assets, Game.W, Game.H, 1);
+            g = new Game(d, new Random(1));
+            if (state.equals("frozen")) g.freeze(60000);
+            // the hero's tile and a little above it, without the line of writing at the top
+            return new Rectangle(40 + g.heroX() * 40, 60 + g.heroY() * 40, 40, 50);
+        }
+
+        @Override public BufferedImage next() {
+            g.tick(33);
+            g.render();
+            return d.frame;
+        }
+
+        @Override public void end() { g.freeze(0); }
     }
 
     /**

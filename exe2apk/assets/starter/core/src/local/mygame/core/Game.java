@@ -21,6 +21,8 @@ public final class Game {
      * Here a spark plays on the coin, and only then is the coin gone and counted.
      */
     private int spark, shownCoins, shownX, shownY;
+    /** A state: for so long the hero cannot move, and is drawn in ice blue. */
+    private int frozen;
 
     public Game(Platform p) { this(p, new Random()); }
 
@@ -52,6 +54,7 @@ public final class Game {
     public int heroX() { return x; }
     public int heroY() { return y; }
     public int coins() { return coins; }
+    public void freeze(int ms) { frozen = ms; }
 
     public void walkTo(int column, int row) {
         goalX = column;
@@ -60,6 +63,10 @@ public final class Game {
 
     public void tick(int ms) {
         if (spark > 0 && (spark -= ms) <= 0) settle();
+        if (frozen > 0) {
+            frozen -= ms;
+            return;
+        }
         wait -= ms;
         if (wait > 0) return;
         int dx = Integer.signum(goalX - x), dy = Integer.signum(goalY - y);
@@ -87,7 +94,7 @@ public final class Game {
         for (int i = 0; i < COLS * ROWS; i++)
             p.fillRect(left + i % COLS * TILE, top + i / COLS * TILE, TILE - 1, TILE - 1, 0xFF22303C);
         p.fillRect(left + shownX * TILE + 14, top + shownY * TILE + 14, 11, 11, 0xFFE8C040);
-        p.fillRect(left + x * TILE + 6, top + y * TILE + 4, 27, 31, 0xFF60C0F0);
+        p.fillRect(left + x * TILE + 6, top + y * TILE + 4, 27, 31, frozen > 0 ? 0xFFD8F4FF : 0xFF60C0F0);
         if (spark > 0) {
             int r = 4 + 14 * (SPARK_MS - spark) / SPARK_MS;
             p.fillRect(left + shownX * TILE + 19 - r, top + shownY * TILE + 19 - r, 2 * r, 2 * r, 0x80FFFFFF);

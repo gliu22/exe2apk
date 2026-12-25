@@ -97,18 +97,47 @@ the story with the order written down while reading.
   when it works, fails and ends something, and for every reward.
 - The view must not move, so add a test hook that pins it. Give it enough quiet frames for a whole idle movement.
 
-## 6. The app on an emulator
+## 6. Every state shows on the thing itself
+
+A rule check is content when somebody is frozen, and so is a word in a panel. A player looks at the figure. One port
+kept every state right and showed none of them on the figures, through hundreds of checks; a player found that too.
+
+    new Looks(60).alike("held", Looks.USUAL).look("hero", new HeroInAState(), "frozen", "asleep", "held").problems
+
+`Looks` puts each state on each figure, compares only the piece of the screen round it, and reports a state that cannot
+be seen, only stops the movement, wears off too soon, looks like another one, or stays after it has ended.
+
+| Kind | States to go through |
+|---|---|
+| Turn-based, role playing | every good and ill effect, on the hero, companions, others and monsters |
+| Action, platform | hurt, unbeatable for a moment, powered up, stunned, carrying something |
+| Puzzle, board, cards | chosen, locked, threatened, hinted, face down, not allowed now |
+| Racing, sport | damaged, off the course, boosted, out of fuel, has the ball |
+| Strategy, simulation | selected, damaged, being built, without power, loaded, idle |
+| Adventure, story | open or shut, taken, lit, already used |
+
+- **Take the list from the original, not from the port**: every flag and timer that its drawing code tests, for each sort
+  of figure, with what it does there (other colours, another frame, a mark above, nothing drawn). Whatever the port
+  only shows in words is the first suspect.
+- **`alike` is for what that code really treats alike**, with the address in a comment, not for making a report go away.
+- Leave panels, badges and buttons out of the piece. Hold still whoever wanders in a state, or the walking counts as
+  the look.
+- Put the state on with a test hook here; that it shows when the blow has landed, not before, is for `early` above.
+- It knows that something shows, not that it is right: `save` puts all looks into one picture. Compare that with the
+  original's drawing code or a screenshot.
+
+## 7. The app on an emulator
 
     bash scripts/phone_check.sh build/mygame.apk local.mygame
 
 Random touches, home and back, killed and reopened, three screen sizes, crashes from the log. Then look at the pictures.
 
-## 7. A reader who has not seen your notes
+## 8. A reader who has not seen your notes
 
 Give a fresh agent the listing, the addresses and the question "what are the rules here?", not your document or the port.
 Where its answer differs, read the code a third time. Then `unread` and `missing`: what was forgotten.
 
-## 8. From nothing
+## 9. From nothing
 
 Copy the sources to an empty folder, make all assets, build, and compare with the working project.
 
