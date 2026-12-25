@@ -46,7 +46,8 @@ Go system by system: read, build, compare, next. Try screen size and touch on th
   reach, give the user the command.
 - `assets/starter/`: a complete small app; copy it and rename `local.mygame`. `bash build.sh test` checks it and makes an
   APK without Gradle (no JDK? JetBrains programs carry one in `Contents/jbr/Contents/Home`). It holds the Android side,
-  a desktop stand-in for the phone, a picture watcher (writing, jumps, results shown before their cause), a robot player and a toy `Game` to replace.
+  a desktop stand-in for the phone, a picture watcher (writing, jumps, results shown before their cause), a robot player that also
+  lets everybody else walk alone, and a toy `Game` to replace.
 
 ## Fit it to the game
 

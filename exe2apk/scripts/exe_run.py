@@ -57,7 +57,7 @@ class Exe:
     def list(self, lines):
         last = None
         for line in lines:
-            m = re.match(r'\s*([0-9a-f]+):\s+(.*)', line)
+            m = re.match(r'\s*([0-9a-f]+)(?::\s|\t)\s*(.*)', line)
             if m:
                 at = int(m.group(1), 16)
                 self.code[at] = re.sub(r'\s+', ' ', m.group(2).split('<')[0]).strip()
@@ -70,6 +70,14 @@ class Exe:
         out = subprocess.run(['objdump', '-d', '--x86-asm-syntax=intel', '--no-show-raw-insn', '--start-address=0x%x' % at,
                               '--stop-address=0x%x' % (at + 0x600), self.path], capture_output=True, text=True).stdout
         self.list(out.split('\n'))
+
+    def after(self, at):
+        """The address of the next instruction; a stretch listed by relist ends somewhere, so list on from there."""
+        if at not in self.next:
+            self.relist(at)
+        if at not in self.next:
+            raise RuntimeError('nothing is listed after 0x%x' % at)
+        return self.next[at]
 
     # ----- memory -----
     def write(self, at, data):
@@ -266,7 +274,7 @@ class Exe:
                 target = self.operand(parts[0], 4)[1]
             if op == 'jmp':
                 return target
-            after = self.next[at]
+            after = self.after(at)
 
             def call():
                 to = target()
@@ -470,7 +478,7 @@ class Exe:
             if do is None:
                 do = self.ready[at] = self.compile(at)
             to = do()
-            at = self.next[at] if to is None else to
+            at = self.after(at) if to is None else to
         raise RuntimeError('still running after %d instructions, now at 0x%x' % (self.limit, at))
 
 

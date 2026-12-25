@@ -9,7 +9,8 @@ import java.util.Random;
 public final class Game {
     /** The original's own screen size: change it to your game's. Everything is drawn in these units. */
     public static final int W = 640, H = 480;
-    private static final int TILE = 40, COLS = 14, ROWS = 8, STEP_MS = 120, SPARK_MS = 400;
+    public static final int COLS = 14, ROWS = 8;
+    private static final int TILE = 40, STEP_MS = 120, SPARK_MS = 400;
 
     private final Platform p;
     /** One source of random numbers, handed in, so a check can use the original's own generator or replay a game. */
@@ -51,6 +52,11 @@ public final class Game {
     public int heroX() { return x; }
     public int heroY() { return y; }
     public int coins() { return coins; }
+
+    public void walkTo(int column, int row) {
+        goalX = column;
+        goalY = row;
+    }
 
     public void tick(int ms) {
         if (spark > 0 && (spark -= ms) <= 0) settle();

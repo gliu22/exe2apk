@@ -86,6 +86,46 @@ public final class Robot {
         return this;
     }
 
+    /** Somebody who moves by themselves: an enemy, a passer-by, a companion, a ball, a car. */
+    interface Mover {
+        /** A new map with this one alone on it, somewhere at random. */
+        void start(long seed);
+
+        /** Its own turn, or a little time; nobody else does anything. */
+        void act();
+
+        /** Where it is. */
+        String at();
+
+        /** What it is making for now; it has arrived when this changes. */
+        String goal();
+    }
+
+    /**
+     * Lets one mover walk by itself on many maps. Found: one that stands still for `still` turns, and one that keeps
+     * moving but has the same goal for `patience` turns, going round and round something.
+     */
+    Robot alone(String who, Mover m, long firstSeed, int howMany, int turns, int still, int patience) {
+        for (long seed = firstSeed; seed < firstSeed + howMany; seed++) {
+            m.start(seed);
+            games++;
+            String at = m.at(), goal = m.goal();
+            for (int step = 1, stood = 0, since = 0; step <= turns; step++) {
+                actions++;
+                m.act();
+                stood = m.at().equals(at) ? stood + 1 : 0;
+                since = m.goal().equals(goal) ? since + 1 : 0;
+                at = m.at();
+                goal = m.goal();
+                if (stood == still || since == patience) {
+                    note(who + (stood == still ? " stands still" : " never gets there") + " at " + at + ", making for " + goal, seed, step);
+                    break;
+                }
+            }
+        }
+        return this;
+    }
+
     boolean report() {
         System.out.println("robot: " + games + " games, " + actions + " actions, " + ended + " ended by the rules");
         for (String k : count.keySet()) System.out.println("  FOUND " + count.get(k) + " x " + first.get(k));
