@@ -36,11 +36,21 @@ public final class Robot {
     final Map<String, Integer> count = new TreeMap<>();
     final Map<String, String> first = new TreeMap<>();
 
-    private void note(String what, long seed, int step) {
+    private void note(String what, long seed, int step) { note(what, "", seed, step); }
+
+    private void note(String what, String detail, long seed, int step) {
         // numbers differ from game to game; without them the same trouble counts as one
         String kind = what.replaceAll("-?\\d+", "N");
         count.merge(kind, 1, Integer::sum);
-        first.putIfAbsent(kind, "seed " + seed + ", action " + step + ": " + what);
+        first.putIfAbsent(kind, "seed " + seed + ", action " + step + ": " + what + detail);
+    }
+
+    private void crash(String who, Throwable e, long seed, int step) {
+        StackTraceElement[] t = e.getStackTrace();
+        String where = "";
+        for (int i = 0; i < t.length && where.isEmpty(); i++)
+            if (t[i].getClassName().contains(".core.")) where = " in " + t[i].getMethodName();
+        note(who + "crash: " + e + where, seed, step);
     }
 
     Robot play(Player p, long firstSeed, int howMany, int most, int stuckAfter) {
@@ -76,51 +86,73 @@ public final class Robot {
                 }
                 if (p.over()) ended++;
             } catch (RuntimeException | StackOverflowError e) {
-                StackTraceElement[] t = e.getStackTrace();
-                String where = "";
-                for (int i = 0; i < t.length && where.isEmpty(); i++)
-                    if (t[i].getClassName().contains(".core.")) where = " in " + t[i].getMethodName();
-                note("crash: " + e + where, seed, step);
+                crash("", e, seed, step);
             }
         }
         return this;
     }
 
-    /** Somebody who moves by themselves: an enemy, a passer-by, a companion, a ball, a car. */
+    /** Whatever acts by itself: an enemy, a passer-by, a companion, a car, a worker, the computer's side of a board. */
     interface Mover {
-        /** A new map with this one alone on it, somewhere at random. */
+        /** A new map, level, course or board with this one alone on it; the same seed must give the same. */
         void start(long seed);
 
         /** Its own turn, or a little time; nobody else does anything. */
         void act();
 
-        /** Where it is. */
+        /** Where it is and what it is doing, as text; for the computer's side, the board. */
         String at();
 
-        /** What it is making for now; it has arrived when this changes. */
-        String goal();
+        /** What it wants now, for the report; "" when it wants nothing. */
+        default String goal() { return ""; }
+
+        /**
+         * How many times it has done what it is there for, as a number that only grows: goals reached, rounds of a
+         * beat, shots, checkpoints, loads brought home, moves made. A changed mind does not count.
+         */
+        long done();
+
+        /** Whether it has rightly finished: caught its prey, crossed the line, ended the game. */
+        default boolean over() { return false; }
+
+        /** What is wrong right now, or null: outside the level, inside a wall, a number out of range... */
+        default String problem() { return null; }
     }
 
     /**
-     * Lets one mover walk by itself on many maps. Found: one that stands still for `still` turns, and one that keeps
-     * moving but has the same goal for `patience` turns, going round and round something.
+     * Leaves one of them to itself on many maps. Found: one that stays exactly the same for `still` turns (0: it may),
+     * and one that is busy but gets nothing done for `patience` turns, such as going round and round something.
      */
     Robot alone(String who, Mover m, long firstSeed, int howMany, int turns, int still, int patience) {
         for (long seed = firstSeed; seed < firstSeed + howMany; seed++) {
-            m.start(seed);
-            games++;
-            String at = m.at(), goal = m.goal();
-            for (int step = 1, stood = 0, since = 0; step <= turns; step++) {
-                actions++;
-                m.act();
-                stood = m.at().equals(at) ? stood + 1 : 0;
-                since = m.goal().equals(goal) ? since + 1 : 0;
-                at = m.at();
-                goal = m.goal();
-                if (stood == still || since == patience) {
-                    note(who + (stood == still ? " stands still" : " never gets there") + " at " + at + ", making for " + goal, seed, step);
-                    break;
+            int step = 0;
+            try {
+                m.start(seed);
+                games++;
+                String at = m.at();
+                long done = m.done();
+                int same = 0, idle = 0;
+                for (step = 1; step <= turns && !m.over(); step++) {
+                    actions++;
+                    m.act();
+                    String now = m.at(), bad = m.problem();
+                    long did = m.done();
+                    same = now.equals(at) ? same + 1 : 0;
+                    idle = did > done ? 0 : idle + 1;
+                    at = now;
+                    done = did;
+                    if (bad == null && !m.over()) {
+                        if (still > 0 && same >= still) bad = "stands still";
+                        else if (idle >= patience) bad = "gets nothing done";
+                    }
+                    if (bad != null) {
+                        note(who + " " + bad, " at " + at + (m.goal().isEmpty() ? "" : ", wanting " + m.goal()), seed, step);
+                        break;
+                    }
                 }
+                if (m.over()) ended++;
+            } catch (RuntimeException | StackOverflowError e) {
+                crash(who + " ", e, seed, step);
             }
         }
         return this;

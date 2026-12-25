@@ -20,8 +20,8 @@ long ones into parts that run at the same time.
    is -1, not 0, or two fields swapped.
 5. New seeds after every fix, and more of the rare kinds: the last errors showed in one case of a thousand.
 6. Write down what was hooked away or left out: that is not compared. **So is everything handed in**: a step compared on
-   the port's own map proves the step, not the map's tables (doors, regions, waypoints). Compare those as well, made by
-   the original's code or read again.
+   the port's own map proves the step, not the tables made when a map, level or course is loaded (doors, waypoints,
+   checkpoints, starting places). Compare those as well, made by the original's code or read again.
 
 Keep a Java `float` where the original stores a `dword ptr` float. The emulator calculates in double precision; compare
 long movements with a recording instead.
@@ -39,21 +39,35 @@ seed. Teach it one game through `Robot.Player`:
 
 Replay a finding from its seed before calling it a bug.
 
-## 3. Everybody walks alone
+## 3. Everybody else, left alone
 
-The robot plays the *player*. Whoever else moves is only met in passing, so an enemy, a passer-by, a companion or a
-rival who goes round one obstacle for ever gets through every rule check: each step is right, the walk is not.
+The robot plays the *player*. Whatever else acts by itself is only met in passing, so one that goes round an obstacle
+for ever gets through every rule check: each step is right, the whole is not. Leave each to itself for a long time and
+ask one question: **does it ever get anything done?**
 
     new Robot().alone("passer-by", mover, 1, 120, 1000, 30, 250).report()
 
-- One `Robot.Mover` for **every kind of mover and every reason to move**: wandering, chasing, fleeing, following,
-  fetching. Alone on many maps for a long time, then with somebody standing in a doorway.
-- It finds who stands still and who keeps one goal too long. Set the patience above the longest honest walk, and look at
-  a map with the last cells marked before calling it a bug: pacing between two rooms is not a circle.
-- Usual causes: a goal or waypoint on a cell nobody can stand on, a table entry the port left out, a way round that ends
-  where it began, two things it wants and cannot take.
-- **Then let the original's code walk on the same maps.** If only the port gets stuck, it is a mistake: find the step or
-  table that differs. If both do, it is the original's own fault: keep or mend it on purpose, and write down which.
+| Kind | Left alone | What `done()` counts |
+|---|---|---|
+| Turn-based, role playing | wanderers, chasers, companions | places reached, prey caught |
+| Action, platform | each enemy, boss, moving platform | rounds of its beat, attacks |
+| Puzzle, board, cards | the computer against itself | moves made; `over()` when the game ends |
+| Racing, sport | each opponent on every course | checkpoints, laps, shots |
+| Strategy, simulation | each unit and worker, a whole side | orders finished, loads delivered, things built |
+| Adventure, story | whoever walks, to every spot that can be clicked | spots reached |
+
+Where nothing acts without the player, skip this.
+
+- One `Robot.Mover` for **every kind and every reason to act** (wandering, chasing, fleeing, following, fetching): alone
+  on many maps, then with somebody in the way. Where the maps are fixed, all of them, from many starting places.
+- **Standing still can be right**: a guard, a turret. Pass 0 for `still` and count what it does instead. One that has
+  truly finished says so with `over()`; `problem()` catches falling out of the level or into a wall.
+- Set the patience above the longest honest wait, and look at a map with the last places marked before calling it a bug.
+- Usual causes: a goal where nobody can stand, a table entry the port left out, a way round that ends where it began,
+  something it wants and cannot take, two wishes that undo each other.
+- **Then let the original do the same**: its code on the same maps, or a recording of it where the emulator cannot carry
+  a whole walk. If only the port gets stuck, it is a mistake: find the step or table that differs. If both do, it is the
+  original's own fault: keep or mend it on purpose, and write down which.
 
 ## 4. The picture watcher
 

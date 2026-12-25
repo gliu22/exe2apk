@@ -25,7 +25,7 @@ public final class Checks {
         if (a[2].equals("screens")) screens(assets, out);
         if (a[2].equals("order")) order(assets);
         if (a[2].equals("robot")) check(new Robot().play(new Walker(assets), 1, 200, 500, 400).report(), "the robot finds nothing wrong");
-        if (a[2].equals("robot")) check(new Robot().alone("the hero", new Alone(assets), 1, 50, 1000, 30, 100).report(), "whoever walks alone gets there");
+        if (a[2].equals("robot")) check(new Robot().alone("the hero", new Alone(assets), 1, 50, 1000, 30, 100).report(), "whoever is left alone gets something done");
         System.exit(failed == 0 ? 0 : 1);
     }
 
@@ -67,14 +67,14 @@ public final class Checks {
     }
 
     /**
-     * One of these for every kind of mover in the game. The toy has only its hero, sent on when it arrives; a real
-     * mover picks its own goals, and act() lets it take its turn.
+     * One of these for everything in the game that acts by itself. The toy has only its hero, sent on when it arrives;
+     * a real one decides for itself, and act() lets it take its turn.
      */
     static final class Alone implements Robot.Mover {
         private final File assets;
         private Game g;
         private Random r;
-        private int goalX, goalY;
+        private int goalX, goalY, reached;
 
         Alone(File assets) { this.assets = assets; }
 
@@ -83,6 +83,7 @@ public final class Checks {
             r = new Random(seed);
             goalX = g.heroX();
             goalY = g.heroY();
+            reached = 0;
         }
 
         @Override public void act() {
@@ -92,11 +93,14 @@ public final class Checks {
             }
             g.walkTo(goalX, goalY);
             for (int i = 0; i < 5; i++) g.tick(33);
+            if (g.heroX() == goalX && g.heroY() == goalY) reached++;
         }
 
         @Override public String at() { return g.heroX() + "," + g.heroY(); }
 
         @Override public String goal() { return goalX + "," + goalY; }
+
+        @Override public long done() { return reached; }
     }
 
     /** The robot's knowledge of this one game. */
