@@ -27,8 +27,8 @@ come out too dark. Read the loader rather than trying variants.
 
 ## Read the rules
 
-One document per system, each line with its address written as `0x401230`, the form `unread` looks for. `look` answers
-many questions in one call: a stretch, a function, callers, texts.
+One document per system and one place per rule, each line with its address written as `0x401230`, the form `unread`
+looks for. `look` answers many questions in one call: a stretch, a function, callers, texts.
 
     python3 -I scripts/exe_tools.py look asm.txt strings.txt s:401230:4015a0 f:401230 c:401230 t:damage
     python3 -I scripts/exe_tools.py unread asm.txt strings.txt docs/ core/
@@ -44,7 +44,7 @@ A good order, leaving out what the game does not have:
 5. The content tables. Their line order often gives the numbers of creatures, spells and items.
 6. How a level or board is made.
 7. What the computer's side decides, and in which order it tries things.
-8. Winning, losing, saving, difficulty.
+8. Winning, losing, saving, difficulty, and **what each ending keeps and drops**, for every mix of who is still alive.
 9. Every screen: positions, frames, sounds, what each input does in every state.
 10. Animation: time per frame, how a picture hangs on its spot, and **what waits for what**.
     For every action write its order of events: sound, picture, change, text, numbers, reward. Many turn-based and puzzle

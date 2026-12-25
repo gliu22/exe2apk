@@ -23,6 +23,8 @@ public final class Game {
     private int spark, shownCoins, shownX, shownY;
     /** A state: for so long the hero cannot move, and is drawn in ice blue. */
     private int frozen;
+    /** The most coins of any game: it outlives the game, the coins do not. */
+    private int best;
 
     public Game(Platform p) { this(p, new Random()); }
 
@@ -38,6 +40,8 @@ public final class Game {
             coinY = Integer.parseInt(v[3]);
             coins = Integer.parseInt(v[4]);
         }
+        String b = p.fetch("best");
+        if (b != null) best = Integer.parseInt(b);
         settle();
     }
 
@@ -54,6 +58,15 @@ public final class Game {
     public int heroX() { return x; }
     public int heroY() { return y; }
     public int coins() { return coins; }
+    public int best() { return best; }
+
+    /** This game is over: its save goes, the record stays. */
+    public void finish() {
+        best = Math.max(best, coins);
+        p.store("best", "" + best);
+        p.store("game", null);
+    }
+
     public void freeze(int ms) { frozen = ms; }
 
     public void walkTo(int column, int row) {

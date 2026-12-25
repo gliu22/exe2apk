@@ -32,7 +32,7 @@ if [ "${1:-}" = "test" ]; then
   mkdir -p assets
   # each group runs in its own program, at the same time; add a word here and a case in Checks for a new one
   mkdir -p build
-  for group in rules screens order looks robot; do
+  for group in rules screens order looks endings robot; do
     java -Djava.awt.headless=true -Xmx2g -cp "$T/desktop" local.mygame.desktop.Checks assets build/frames $group > "build/part-$group.log" 2>&1 &
     pids="${pids:-} $!"
   done

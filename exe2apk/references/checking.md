@@ -126,18 +126,50 @@ be seen, only stops the movement, wears off too soon, looks like another one, or
 - It knows that something shows, not that it is right: `save` puts all looks into one picture. Compare that with the
   original's drawing code or a screenshot.
 
-## 7. The app on an emulator
+## 7. What is left when it ends
+
+Endings are played rarely, checked last and hurt most: what somebody saved up for hours is gone, or comes back for
+nothing. One port lost what a companion had stored whenever the hero fell. The notes said it twice, once each way, and
+the check ended that game with nothing stored, so it passed.
+
+    new Kept(new MyRun()).ends("falls, companion alive", "companion's bag", "best floor").problems
+
+`Kept` brings about each ending as a player would, opens the program again and compares what the next game finds. All
+that is not named must be gone, and an ending with nothing at stake is reported too.
+
+| Kind | Endings | What may be kept |
+|---|---|---|
+| Turn-based, role playing | fallen, gone home, won, given up; companions alive or not | gear, money, level, unlocks |
+| Action, platform | a life lost, the last life, stage done, continued | score, power-ups, stage, record |
+| Puzzle, board, cards | solved, failed, given up, drawn | levels opened, hints, streak, statistics |
+| Racing, sport | won, lost, wrecked, broken off | money, parts, damage, places, best times |
+| Strategy, simulation | won, lost, left | veterans, supplies, next mission, date |
+| Adventure, story | each ending, game over | endings seen, gallery, what a new game starts with |
+
+- **Fill the table by running the original's own ending** with `exe_run.py`: a marked thing in every place, then once
+  for each mix of who is alive. It is one routine and takes seconds; hook away price, sorting and pictures. Where it
+  cannot run, read the code again, not the notes.
+- **Ask who is asked.** The code may test only the companion, only the hero, or neither. "Everything is lost" is a
+  summary, not a rule.
+- `have()` names every place a thing can be, and settings, records and a game that could be continued.
+- **For every other check that says "nothing happens": was there something that could have happened?**
+
+## 8. The app on an emulator
 
     bash scripts/phone_check.sh build/mygame.apk local.mygame
 
 Random touches, home and back, killed and reopened, three screen sizes, crashes from the log. Then look at the pictures.
 
-## 8. A reader who has not seen your notes
+## 9. A reader who has not seen your notes
 
 Give a fresh agent the listing, the addresses and the question "what are the rules here?", not your document or the port.
 Where its answer differs, read the code a third time. Then `unread` and `missing`: what was forgotten.
 
-## 9. From nothing
+Let it also look for **notes that contradict each other**. A rule told in two documents is sooner or later told in two
+ways, and the port follows one of them. Search the notes for each address and each rule named more than once, settle a
+difference by the code, then keep the rule in one place and let the others point to it.
+
+## 10. From nothing
 
 Copy the sources to an empty folder, make all assets, build, and compare with the working project.
 

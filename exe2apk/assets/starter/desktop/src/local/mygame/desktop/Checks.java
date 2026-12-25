@@ -3,11 +3,13 @@ package local.mygame.desktop;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import local.mygame.core.Game;
 
-/** Every check that needs no phone. Usage: Checks <assets> <folder for pictures> rules|screens|order|looks|robot */
+/** Every check that needs no phone. Usage: Checks <assets> <folder for pictures> rules|screens|order|looks|endings|robot */
 public final class Checks {
     private static int failed;
 
@@ -27,6 +29,7 @@ public final class Checks {
         if (a[2].equals("screens")) screens(assets, out);
         if (a[2].equals("order")) order(assets);
         if (a[2].equals("looks")) looks(assets, out);
+        if (a[2].equals("endings")) endings(assets);
         if (a[2].equals("robot")) check(new Robot().play(new Walker(assets), 1, 200, 500, 400).report(), "the robot finds nothing wrong");
         if (a[2].equals("robot")) check(new Robot().alone("the hero", new Alone(assets), 1, 50, 1000, 30, 100).report(), "whoever is left alone gets something done");
         System.exit(failed == 0 ? 0 : 1);
@@ -98,6 +101,49 @@ public final class Checks {
         }
 
         @Override public void end() { g.freeze(0); }
+    }
+
+    /** Every way a game can end, and what the next one finds. Each row is read from the original's code, not from the port. */
+    static void endings(File assets) {
+        Kept k = new Kept(new Whole(assets)).ends("gives up", "best=7");
+        for (String s : k.table()) System.out.println("  " + s);
+        none(k.problems, "what is left when a game ends is as in the original");
+    }
+
+    static final class Whole implements Kept.Run {
+        private final File assets;
+        private Desktop d;
+        private Game g;
+
+        Whole(File assets) { this.assets = assets; }
+
+        @Override public void start(boolean full) {
+            d = new Desktop(assets, Game.W, Game.H, 1);
+            if (full) d.store("game", "8,5,9,5,6");
+            g = new Game(d, new Random(1));
+            if (!full) return;
+            // on to the seventh coin
+            g.setPad(2);
+            g.tick(33);
+            g.setPad(-1);
+            g.save();
+            d.store("best", "3");
+            g = new Game(d, new Random(1));
+        }
+
+        @Override public Map<String, String> have() {
+            Map<String, String> m = new LinkedHashMap<>();
+            m.put("coins", "" + g.coins());
+            m.put("place", g.heroX() + "," + g.heroY());
+            m.put("best", "" + g.best());
+            m.put("game to continue", d.fetch("game") == null ? "none" : "one");
+            return m;
+        }
+
+        @Override public void end(String how) {
+            g.finish();
+            g = new Game(d, new Random(2));
+        }
     }
 
     /**
