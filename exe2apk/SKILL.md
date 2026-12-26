@@ -48,7 +48,8 @@ Go system by system: read, build, compare, next. Try screen size and touch on th
   APK without Gradle (no JDK? JetBrains programs carry one in `Contents/jbr/Contents/Home`). It holds the Android side,
   a desktop stand-in for the phone, a picture watcher (writing, jumps, results shown before their cause), a robot
   player, a check that whatever else acts by itself gets something done, one that every state (frozen, chosen, damaged)
-  shows on the figure itself, one of what each ending keeps, and a toy `Game` to replace.
+  shows on the figure itself, one of what each ending keeps,
+  one of what differs between new games, one that a save loses nothing, and a toy `Game` to replace.
 
 ## Fit it to the game
 

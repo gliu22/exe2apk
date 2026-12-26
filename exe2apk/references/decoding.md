@@ -38,13 +38,15 @@ A good order, leaving out what the game does not have:
 
 1. The main loop: game states, frame length, and **the exact order of things in one turn or tick**. Most late bugs
    were order.
-2. The random number function, its seed and the helpers over it.
+2. The random number function, the helpers over it, and **every place that sets its seed**: once from the clock, for each
+   level, or never. Note for each thing in the game whether it is ready-made, drawn anew, or goes by a chosen number.
 3. The record of each kind of thing: every field, offset, size, signed or not.
 4. The formulas, with rounding and ranges.
 5. The content tables. Their line order often gives the numbers of creatures, spells and items.
 6. How a level or board is made.
 7. What the computer's side decides, and in which order it tries things.
-8. Winning, losing, saving, difficulty, and **what each ending keeps and drops**, for every mix of who is still alive.
+8. Winning, losing, saving (when it may, and every field that is written), difficulty, and **what each ending keeps and
+   drops**, for every mix of who is still alive.
 9. Every screen: positions, frames, sounds, what each input does in every state.
 10. Animation: time per frame, how a picture hangs on its spot, and **what waits for what**.
     For every action write its order of events: sound, picture, change, text, numbers, reward. Many turn-based and puzzle

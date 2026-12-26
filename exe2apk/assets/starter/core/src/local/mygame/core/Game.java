@@ -39,13 +39,15 @@ public final class Game {
             coinX = Integer.parseInt(v[2]);
             coinY = Integer.parseInt(v[3]);
             coins = Integer.parseInt(v[4]);
+            // added later: a save of an older version ends here and must still load
+            if (v.length > 5) frozen = Integer.parseInt(v[5]);
         }
         String b = p.fetch("best");
         if (b != null) best = Integer.parseInt(b);
         settle();
     }
 
-    public void save() { p.store("game", x + "," + y + "," + coinX + "," + coinY + "," + coins); }
+    public void save() { p.store("game", x + "," + y + "," + coinX + "," + coinY + "," + coins + "," + frozen); }
 
     private void settle() {
         shownCoins = coins;

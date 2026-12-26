@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Random;
 import local.mygame.core.Game;
 
-/** Every check that needs no phone. Usage: Checks <assets> <folder for pictures> rules|screens|order|looks|endings|robot */
+/** Every check that needs no phone. Usage: Checks <assets> <folder for pictures> rules|screens|order|looks|endings|starts|saves|robot */
 public final class Checks {
     private static int failed;
 
@@ -30,6 +30,8 @@ public final class Checks {
         if (a[2].equals("order")) order(assets);
         if (a[2].equals("looks")) looks(assets, out);
         if (a[2].equals("endings")) endings(assets);
+        if (a[2].equals("starts")) starts(assets);
+        if (a[2].equals("saves")) saves(assets);
         if (a[2].equals("robot")) check(new Robot().play(new Walker(assets), 1, 200, 500, 400).report(), "the robot finds nothing wrong");
         if (a[2].equals("robot")) check(new Robot().alone("the hero", new Alone(assets), 1, 50, 1000, 30, 100).report(), "whoever is left alone gets something done");
         System.exit(failed == 0 ? 0 : 1);
@@ -144,6 +146,49 @@ public final class Checks {
             g.finish();
             g = new Game(d, new Random(2));
         }
+    }
+
+    /** What each new game makes anew and what never changes. Which is which is read from the original's code. */
+    static void starts(File assets) {
+        none(new Fresh(new Opened(assets), 12).fixed("first coin").varies("second coin").problems(), "new games differ where the original's do, and only there");
+    }
+
+    static final class Opened implements Fresh.Start {
+        private final File assets;
+
+        Opened(File assets) { this.assets = assets; }
+
+        @Override public Map<String, String> made(String choice) {
+            Desktop d = new Desktop(assets, Game.W, Game.H, 1);
+            // as GameView opens it: no random numbers handed in
+            Game g = new Game(d);
+            Map<String, String> m = new LinkedHashMap<>();
+            m.put("first coin", coin(d, g));
+            g.walkTo(9, 5);
+            for (int i = 0; i < 100; i++) g.tick(33);
+            m.put("second coin", coin(d, g));
+            return m;
+        }
+
+        private static String coin(Desktop d, Game g) {
+            g.save();
+            String[] v = d.fetch("game").split(",");
+            return v[2] + "," + v[3];
+        }
+    }
+
+    /** Shut and opened again with something of every kind going on. Each field left out needs its reason here. */
+    static void saves(File assets) {
+        Desktop d = new Desktop(assets, Game.W, Game.H, 1);
+        Game g = new Game(d, new Random(1));
+        g.walkTo(9, 5);
+        for (int i = 0; i < 100; i++) g.tick(33);
+        g.freeze(5000);
+        g.save();
+        // p is the phone; rnd goes on with other numbers, which nobody can tell; wait is less than a step; spark is a picture
+        none(Saved.lost(g, new Game(d, new Random(2)), "p", "rnd", "wait", "spark"), "everything is as it was after the program was shut");
+        d.store("game", "8,5,9,5,6");
+        check(new Game(d, new Random(1)).coins() == 6, "a save of the version before still loads");
     }
 
     /**

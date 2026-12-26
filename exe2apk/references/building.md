@@ -16,6 +16,8 @@
   it, and go on showing the old look until the picture's end. A delay added to each effect by hand forgets some.
 - **Hand in the random numbers**, so a check can use the original's generator and a game can be replayed. For a
   turn-based game the save can be the seed and the list of orders; looks use a generator of their own.
+  In the app itself the seed comes from where the original takes it: one left over from a test gives everybody the
+  same game.
 - Frames decoded in Java: give `Platform` a `readBytes` and a `drawSprite` that takes the pixels, cut to their painted
   part, and keep the device's bitmap with the sprite. `Watch` then goes by the sprite instead of a file name.
 - Draw in the original's screen units and scale at the end. Keep the height and let the width grow; a wide phone gives
@@ -24,7 +26,8 @@
 - Split the code by system from the start. Put texts in one table if there will be more than one language, and reword
   those about mouse, keys or colours.
 - Keep the signing key: with another one Android refuses the update, and removing the app deletes the saves.
-- Save on pause; old saves must load after the format changes. The back button opens the menu.
+- Save on pause, and at every quiet moment where losing progress would hurt; old saves must load after the format
+  changes. The back button opens the menu.
 - Avoid lambdas and inner classes in `core/` and `android/`: `d8` of build-tools 34 may refuse them.
 
 ## Controls on a phone

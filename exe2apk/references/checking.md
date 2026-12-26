@@ -154,13 +154,46 @@ that is not named must be gone, and an ending with nothing at stake is reported 
 - `have()` names every place a thing can be, and settings, records and a game that could be continued.
 - **For every other check that says "nothing happens": was there something that could have happened?**
 
-## 8. The app on an emulator
+## 8. New games and saves
+
+**A new game.** What is drawn anew each time, and what never changes? Both mistakes look fine in a single game. One port
+built each floor from the same seed in every game; its checks handed in seeds of their own, so none of them noticed.
+
+    new Fresh(new MyStart(), 12, "course 1", "course 2").varies("weather").fixed("prices").chosen("course").problems()
+
+There is no rule such as "two games must differ": **the original decides, thing by thing**. Read where it sets its seed
+(from the clock, once, for each level, or never) and what it draws after that.
+
+| The original | The port's new games |
+|---|---|
+| draws it anew: random maps, a shuffle, loot | must differ |
+| has it ready-made: designed levels, a story | must be alike |
+| goes by a number: a level, a typed seed | alike for the same number, others for another |
+| mixes them: a fixed map, random enemies | look at each part by itself |
+
+- Open the game as the phone does, with no seed handed in, both after a restart and as a second game in the same run.
+- Go further than the first screen: the second level, a level come back to, one reached after a save was loaded.
+- A thing nobody has decided about is reported. Look it up, do not guess.
+- Checks made on one fixed map may only pass there. Once maps vary, run the others on many of them as well.
+
+**A save.** `Saved.lost(before, after, ...)` compares every field, also those nobody thought of when writing the save.
+Name the ones that rightly differ, each with its reason. Do it in the middle of things: every kind of possession, state
+and open window.
+
+- **What the original saves must all come back.** Some save only at certain places, or only the level reached: then that
+  is the rule, and what it leaves out is right to be gone.
+- **What the port adds must bring back everything.** Phones end programs without a word, so most ports need a save the
+  original did not have. Test it by dropping the game and opening another on the same storage, without calling `save()`
+  first; and check that going back to it is no way to undo a loss, unless the original has that too.
+- Play both on after loading, with the same random numbers: what differs later was lost earlier.
+
+## 9. The app on an emulator
 
     bash scripts/phone_check.sh build/mygame.apk local.mygame
 
 Random touches, home and back, killed and reopened, three screen sizes, crashes from the log. Then look at the pictures.
 
-## 9. A reader who has not seen your notes
+## 10. A reader who has not seen your notes
 
 Give a fresh agent the listing, the addresses and the question "what are the rules here?", not your document or the port.
 Where its answer differs, read the code a third time. Then `unread` and `missing`: what was forgotten.
@@ -169,7 +202,7 @@ Let it also look for **notes that contradict each other**. A rule told in two do
 ways, and the port follows one of them. Search the notes for each address and each rule named more than once, settle a
 difference by the code, then keep the rule in one place and let the others point to it.
 
-## 10. From nothing
+## 11. From nothing
 
 Copy the sources to an empty folder, make all assets, build, and compare with the working project.
 
