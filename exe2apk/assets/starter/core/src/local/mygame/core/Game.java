@@ -1,7 +1,5 @@
 package local.mygame.core;
 
-import java.util.Random;
-
 /**
  * A stand-in: a square that walks to where it is tapped and picks up coins. It is here so that the app, the checks
  * and the robot all run on day one. Replace the inside; the public methods are what GameView and the checks call.
@@ -14,7 +12,7 @@ public final class Game {
 
     private final Platform p;
     /** One source of random numbers, handed in, so a check can use the original's own generator or replay a game. */
-    private final Random rnd;
+    private final Rolls rnd;
     private int vw = W, x = 2, y = 2, goalX = 2, goalY = 2, coinX = 9, coinY = 5, coins, pad = -1, wait;
     /**
      * The rules are worked out at once, the picture takes time: what it changes is shown as it was until it has played.
@@ -26,9 +24,9 @@ public final class Game {
     /** The most coins of any game: it outlives the game, the coins do not. */
     private int best;
 
-    public Game(Platform p) { this(p, new Random()); }
+    public Game(Platform p) { this(p, new Rolls()); }
 
-    public Game(Platform p, Random rnd) {
+    public Game(Platform p, Rolls rnd) {
         this.p = p;
         this.rnd = rnd;
         String s = p.fetch("game");
@@ -98,8 +96,8 @@ public final class Game {
             settle();
             spark = SPARK_MS;
             coins++;
-            coinX = rnd.nextInt(COLS);
-            coinY = rnd.nextInt(ROWS);
+            coinX = rnd.below(COLS);
+            coinY = rnd.below(ROWS);
         }
     }
 

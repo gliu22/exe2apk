@@ -5,8 +5,9 @@
     desktop/   plays the game on a computer: checks, pictures, robot
     tools/     from the original's files to the app's assets
     docs/      the rules as read
+    original/  the exe, its listing and texts, cases to compare with; git leaves it out
 
-`Platform.java` is the thin line between the game and any device.
+`scripts/new_port.py` makes these folders. `Platform.java` is the thin line between the game and any device.
 
 - **Keep the rules apart from the show.** The rules finish an action at once and leave a list of events (moved, struck,
   hurt); the screen plays them one after another. Then the rules can be compared with the original, and the robot
@@ -14,10 +15,9 @@
 - **Each event is shown at the original's moment**, all of it: places, shapes, what is there at all, marks, bars, scores,
   new things, texts and result sounds. If a port has no event list, note what is visible before an action, compare after
   it, and go on showing the old look until the picture's end. A delay added to each effect by hand forgets some.
-- **Hand in the random numbers**, so a check can use the original's generator and a game can be replayed. For a
-  turn-based game the save can be the seed and the list of orders; looks use a generator of their own.
-  In the app itself the seed comes from where the original takes it: one left over from a test gives everybody the
-  same game.
+- **Hand in the random numbers** (`Rolls`), so that a check can set the seed and a game can be replayed; in the app
+  itself the seed comes from where the original takes it. Looks use a generator of their own. For a turn-based game the
+  save can be the seed and the list of orders.
 - Frames decoded in Java: give `Platform` a `readBytes` and a `drawSprite` that takes the pixels, cut to their painted
   part, and keep the device's bitmap with the sprite. `Watch` then goes by the sprite instead of a file name.
 - Draw in the original's screen units and scale at the end. Keep the height and let the width grow; a wide phone gives
@@ -29,6 +29,7 @@
 - Save on pause, and at every quiet moment where losing progress would hurt; old saves must load after the format
   changes. The back button opens the menu.
 - Avoid lambdas and inner classes in `core/` and `android/`: `d8` of build-tools 34 may refuse them.
+- Never stop the drawing thread to wait for a picture, as the original does: Android closes an app that does not answer.
 
 ## Controls on a phone
 

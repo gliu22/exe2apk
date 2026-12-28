@@ -1,6 +1,6 @@
 ---
 name: exe2apk
-description: Turn an old Windows game (.exe, no source code) into a native Android app that plays like the original, by reading the program's code and rebuilding the game in Java. Use whenever someone wants to port, convert, remake, reverse engineer or decompile an old PC game for a phone, asks how to get an exe game onto Android, wants the pictures, sounds or tables out of a game's own files, or wants an existing port reviewed against the original without a person playing it. Also covers phone controls for such games and publishing the code without the game's own files.
+description: Turn an old 32-bit Windows game (.exe, no source code) into a native Android app that plays like the original, by reading the program's code and rebuilding the game in Java. Use whenever someone wants to port, convert, remake, reverse engineer or decompile an old PC game for a phone, get pictures, sounds, texts or tables out of its files, give it phone controls, check a port against the original without a person playing it, or publish a port's code without the game.
 ---
 
 # Port an old Windows game to Android
@@ -10,22 +10,25 @@ write down, build, compare with the original, and only then ask a person to play
 
 ## Before anything
 
-- **Look for an easier way.** An existing engine (ScummVM, VCMI, RPG Maker players) or the exe in Winlator may do. This
-  skill is for 32-bit programs with flat pictures; a 16-bit, .NET, Unity, Flash, Director or Visual Basic game needs
-  other tools, and a 3D game its own drawing (OpenGL ES) and far more work. A copy-protected exe gives a listing of
-  nonsense: say so instead of going round the protection.
-- **Count before promising.** `exe_tools.py unread` with an empty `docs/` gives the number of functions. Hundreds is a
-  small game, thousands a very long project. Say so, and if the user still wants it, finish **one slice** first (one
-  battle, one level) all the way to an APK, naming what is left out.
-- **Is the copy good?** Take the exe from the user's own disc or shop download; a repackaged one may be patched. GOG
-  installers unpack with `innoextract`.
-- **Rights.** The app holds the game's art, so it is for its owner alone. Before publishing any code read
-  `references/publishing.md`.
-- **Set up:** a folder under git, the original read-only outside it or ignored, `TODO.md` with three lists (not built,
-  guessed, not checked), and `docs/game.md` with the exe's SHA-256, the game's own words, screen size, speed and the
-  addresses found. What is true of one game goes there, never into this skill.
+1. **`python3 -I scripts/exe_tools.py info GAME.EXE`** tells what kind of program it is. These scripts are for 32-bit
+   programs with flat pictures. A 16-bit, .NET, Visual Basic, Director, Flash, Unity or RPG Maker game needs other tools;
+   a 3D game its own drawing (OpenGL ES) and far more work. Of a copy-protected exe only nonsense can be listed: say so
+   instead of going round the protection.
+2. **Look for an easier way.** An existing engine (ScummVM, VCMI, RPG Maker players) or the exe in Winlator may do.
+3. **Take the exe from the user's own disc or shop download**; a repackaged one may be patched. The app holds the
+   game's art, so it is for its owner alone.
+4. **Set up** with `python3 -I scripts/new_port.py <folder> <package> "<name>" GAME.EXE`, then `git init` there. All that
+   comes out of the game goes into its `original/`, which git leaves out; the user's own copy stays as it is. `TODO.md`
+   has three lists (not built, guessed, not checked); what is true of this one game goes into its `docs/game.md`, never
+   into this skill.
+5. **Count before promising.** Make `original/asm.txt` with `listing` (it needs LLVM's objdump) and `original/strings.txt`
+   with `strings`; the last line of `unread` then tells how many functions there are in all. One or two thousand is a
+   small game, many thousands a very long project. If the user still wants it, finish **one slice** first (one battle,
+   one level) all the way to an APK, naming what is left out.
 
 ## The phases
+
+After the first slice, go system by system: read, build, compare, next. "Done" is what holds when all systems are through.
 
 | | Do | Read | Done when |
 |---|---|---|---|
@@ -34,22 +37,22 @@ write down, build, compare with the original, and only then ask a person to play
 | 3 | Build in large batches, an APK after each | `references/building.md` | every screen and system is there |
 | 4 | Review without a person | `references/checking.md` | all reviews run and find nothing |
 | 5 | A short test by a person | end of `checking.md` | what only a hand and an ear can judge |
+| | Publish the code, only if asked | `references/publishing.md` | a fresh copy builds from its README |
 
-Go system by system: read, build, compare, next. Try screen size and touch on the real phone in the first days.
+Try screen size and touch on the real phone in the first days.
 
 ## What is here
 
-- `scripts/exe_tools.py`: the code listing; stretches of code with their texts; callers; what nobody has read yet.
+- `scripts/exe_tools.py`: the kind of program; the code listing; code with its texts; callers; tables; what nobody has
+  read yet. Called without arguments it explains itself, as the others do.
 - `scripts/exe_run.py`: **runs the original's own code**, from one formula to a whole turn, to compare with the port.
-- `scripts/read_table.py`, `pictures.py`, `convert_sounds.py`: tables, parts for a picture converter, old WAVs.
+- `scripts/pictures.py`, `convert_sounds.py`: parts for a picture converter; old WAVs.
+- `scripts/new_port.py`: copies `assets/starter/`, a small app that is complete from the first day: the Android side, a
+  desktop stand-in for the phone, a toy `Game` to replace, the original's random numbers, a place to compare with the
+  original (`tools/cases.py`), and the reviews of `checking.md`. `bash build.sh test` runs
+  them and makes an APK without Gradle (no JDK? JetBrains programs carry one in `Contents/jbr/Contents/Home`).
 - `scripts/phone_check.sh`: installs, touches, pauses, kills and reopens the app. If `adb` is out of the sandbox's
   reach, give the user the command.
-- `assets/starter/`: a complete small app; copy it and rename `local.mygame`. `bash build.sh test` checks it and makes an
-  APK without Gradle (no JDK? JetBrains programs carry one in `Contents/jbr/Contents/Home`). It holds the Android side,
-  a desktop stand-in for the phone, a picture watcher (writing, jumps, results shown before their cause), a robot
-  player, a check that whatever else acts by itself gets something done, one that every state (frozen, chosen, damaged)
-  shows on the figure itself, one of what each ending keeps,
-  one of what differs between new games, one that a save loses nothing, and a toy `Game` to replace.
 
 ## Fit it to the game
 

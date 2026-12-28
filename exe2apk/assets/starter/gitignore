@@ -1,5 +1,7 @@
 # made from the original game or by the build: never publish
 original/
+asm*.txt*
+strings*.txt
 assets/
 build/
 debug.keystore

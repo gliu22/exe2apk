@@ -43,6 +43,8 @@ public final class Watch implements InvocationHandler {
     private final Function<String, BufferedImage> pictures;
     private List<Drawn> drawn = new ArrayList<>();
     private Rectangle clip;
+    /** The rectangles outside the present one; an empty one stands for the whole screen. */
+    private final java.util.ArrayDeque<Rectangle> clips = new java.util.ArrayDeque<>();
     /** Writing that follows a moving thing and may be cut by the edge of the screen. */
     final java.util.Set<String> mayLeave = new java.util.HashSet<>();
 
@@ -83,10 +85,13 @@ public final class Watch implements InvocationHandler {
                 heard.add((String) a[0]);
                 break;
             case "clip":
-                clip = new Rectangle((Integer) a[0], (Integer) a[1], (Integer) a[2], (Integer) a[3]);
+                Rectangle r = new Rectangle((Integer) a[0], (Integer) a[1], (Integer) a[2], (Integer) a[3]);
+                clips.push(clip == null ? new Rectangle() : clip);
+                clip = clip == null ? r : clip.intersection(r);
                 break;
             case "unclip":
-                clip = null;
+                clip = clips.pop();
+                if (clip.isEmpty()) clip = null;
                 break;
             default:
                 break;

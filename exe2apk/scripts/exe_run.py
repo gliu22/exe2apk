@@ -12,15 +12,17 @@ formulas, rolls and tables, and for whole turns once drawing, sound and Windows 
     who = exe.alloc(0x90); exe.w8(who + 0x12, 2)  # build a record in memory and pass its address
     exe.hook(0x402340, lambda e: 0)               # skip a call that draws or plays something
     exe.hook(0x402400, lambda e: 1, pops=8)       # the same where the function ends in "ret 8"
-    exe.hook(0x403000, Exe.ftol)                  # the C library's float to integer (fldcw, fistp): always hook it
 
 From the command line, to try one function:  python3 -I exe_run.py GAME.EXE asm.txt 0x401230 3 12
 
-It stops with an error at anything it does not know (rarer floating point, a Windows call) instead of guessing. Hook that
-call, or start at a smaller function. Make the listing with:
-    objdump -d --x86-asm-syntax=intel --no-show-raw-insn GAME.EXE > asm.txt
+It stops with an error at anything it does not know (rarer floating point, a Windows call) instead of guessing. The
+message names the call; hook it by address or name, or start at a smaller function:
+    exe.hook('timeGetTime', lambda e: 0)          # Windows functions clear their own arguments: pops = 4 for each
+An empty pointer mostly means an object that was never set up: call its constructor first, or put a hook's address there.
+The listing comes from "exe_tools.py listing". Your own script must lie beside this file (new_port.py copies it to the
+port's tools/) and run without -I, or Python does not find exe_run.
 """
-import re, struct, subprocess, sys
+import math, re, shutil, struct, subprocess, sys
 
 M32 = 0xffffffff
 R32 = ('eax', 'ecx', 'edx', 'ebx', 'esp', 'ebp', 'esi', 'edi')
@@ -28,7 +30,7 @@ R16 = ('ax', 'cx', 'dx', 'bx', 'sp', 'bp', 'si', 'di')
 R8 = {'al': ('eax', 0), 'cl': ('ecx', 0), 'dl': ('edx', 0), 'bl': ('ebx', 0),
       'ah': ('eax', 8), 'ch': ('ecx', 8), 'dh': ('edx', 8), 'bh': ('ebx', 8)}
 SIZE = {'byte': 1, 'word': 2, 'dword': 4}
-STACK, HEAP, FS, END = 0x7f000000, 0x70000000, 0x7e000000, 0x7ffffff0
+STACK, HEAP, FS, END, WINDOWS = 0x7f000000, 0x70000000, 0x7e000000, 0x7ffffff0, 0x6f000000
 
 
 def signed(v, n):
@@ -47,11 +49,24 @@ class Exe:
             _, _, va, size, off = struct.unpack_from('<8sIIII', d, pe + 24 + opt + 40 * i)
             self.write(base + va, d[off:off + size])
         self.path, self.code, self.next = path, {}, {}
+        # each Windows function gets an address of its own, so that a call to it can be named and hooked
+        self.windows, self.came = {}, 0
+        at = struct.unpack_from('<I', d, pe + 24 + 104)[0]
+        while at and self.r32(base + at + 12):
+            names, slot = self.r32(base + at) or self.r32(base + at + 16), self.r32(base + at + 16)
+            while self.r32(base + names):
+                v = self.r32(base + names)
+                self.windows[WINDOWS + 16 * len(self.windows)] = '%s %d' % (self.text(base + self.r32(base + at + 12)), v & 0xffff) \
+                    if v >> 31 else self.text(base + v + 2)
+                self.w32(base + slot, WINDOWS + 16 * (len(self.windows) - 1))
+                names, slot = names + 4, slot + 4
+            at += 20
         self.list(open(asm, encoding='utf-8', errors='replace'))
         self.ready = {}
         self.r = dict.fromkeys(R32, 0)
         self.heap = HEAP
-        self.st, self.sw = [], 0      # floating-point stack and status; doubles, as Microsoft's C sets them
+        # floating-point stack, status and control word; doubles, as Microsoft's C sets them
+        self.st, self.sw, self.cw = [], 0, 0x27f
         self.z = self.s = self.c = self.o = self.p = self.back = False
 
     def list(self, lines):
@@ -67,7 +82,9 @@ class Exe:
 
     def relist(self, at):
         """A listing falls out of step after data in the middle of code: list again from where a call really lands."""
-        out = subprocess.run(['objdump', '-d', '--x86-asm-syntax=intel', '--no-show-raw-insn', '--start-address=0x%x' % at,
+        if at >> 12 not in self.pages:
+            return
+        out = subprocess.run([shutil.which('llvm-objdump') or 'objdump', '-d', '--x86-asm-syntax=intel', '--no-show-raw-insn', '--start-address=0x%x' % at,
                               '--stop-address=0x%x' % (at + 0x600), self.path], capture_output=True, text=True).stdout
         self.list(out.split('\n'))
 
@@ -98,6 +115,13 @@ class Exe:
     def w16(self, at, v): self.put(at, v, 2)
     def w32(self, at, v): self.put(at, v, 4)
 
+    def text(self, at):
+        """The bytes up to a zero, as text."""
+        end = at
+        while self.r8(end):
+            end += 1
+        return self.read(at, end - at).decode('latin-1')
+
     def alloc(self, n):
         """Fresh zeroed memory for a record."""
         at = self.heap
@@ -107,18 +131,14 @@ class Exe:
 
     def hook(self, address, fn, pops=0):
         """Call fn(exe) in place of the function there; what it returns becomes eax. pops: the number after its ret."""
+        if isinstance(address, str):
+            address = {name: at for at, name in self.windows.items()}[address]
         def run(exe):
             value, back, r = fn(exe), exe.r32(exe.r['esp']), exe.r
             r['esp'] = r['esp'] + pops & M32
             exe.w32(r['esp'], back)
             return value
         self.hooks[address] = run if pops else fn
-
-    def ftol(self):
-        """For hook(): truncate the top of the floating-point stack into edx:eax, as the C library's _ftol does."""
-        v = int(self.st.pop())
-        self.r['edx'] = v >> 32 & M32
-        return v
 
     def arg(self, n):
         """Inside a hook: the nth argument on the stack, from 0."""
@@ -201,40 +221,79 @@ class Exe:
         kind = '<f' if n == 4 else '<d'
         return (lambda: struct.unpack(kind, self.read(where(), n))[0]), (lambda v: self.write(where(), struct.pack(kind, v)))
 
+    def rounded(self, v, n):
+        """A float as a whole number of n bytes, rounded the way the control word says; too large ones as the chip does."""
+        way = (round, math.floor, math.ceil, math.trunc)[self.cw >> 10 & 3]
+        v = way(v) if math.isfinite(v) else 1 << 80
+        return v if -(1 << 8 * n - 1) <= v < 1 << 8 * n - 1 else 1 << 8 * n - 1
+
     def floating(self, at, t, op, rest):
-        st = self.st
+        st, memory = self.st, 'ptr' in rest
+        # st(k) in the operands, or none; "st" alone is the top
+        k = int((re.search(r'\((\d)\)', rest) or [0, 0])[1])
+        if op in ('fldcw', 'fnstcw', 'fnstsw', 'fstsw'):
+            _, get, put = self.operand(rest)
+            if op == 'fldcw':
+                return lambda: setattr(self, 'cw', get())
+            return lambda: put(self.cw if op == 'fnstcw' else self.sw)
         if op == 'fild':
             get = self.fmem(rest, True)
             return lambda: st.append(get())
-        if op == 'fld' and 'ptr' in rest:
-            get = self.fmem(rest, False)[0]
-            return lambda: st.append(get())
+        if op in ('fist', 'fistp'):
+            n, _, put = self.operand(rest.replace('qword', 'dword'))
+            n = 8 if 'qword' in rest else n
+            where = self.address(re.search(r'\[(.*)\]', rest).group(1), 0)
+            return lambda: self.put(where(), self.rounded(st.pop() if op == 'fistp' else st[-1], n), n)
         if op == 'fld':
-            k = int((re.search(r'\((\d)\)', rest) or [0, 0])[1])
-            return lambda: st.append(st[-1 - k])
-        if op in ('fld1', 'fldz'):
-            return lambda: st.append(1.0 if op == 'fld1' else 0.0)
-        if op in ('fst', 'fstp') and 'ptr' in rest:
-            put = self.fmem(rest, False)[1]
-            return lambda: put(st.pop() if op == 'fstp' else st[-1])
-        if op in ('fchs', 'fabs'):
-            return lambda: st.append(-st.pop() if op == 'fchs' else abs(st.pop()))
-        if op in FLOAT and ('ptr' in rest or rest == 'st(0), st'):
-            get, f = self.fmem(rest, False)[0] if 'ptr' in rest else (lambda: st[-1]), FLOAT[op]
+            get = self.fmem(rest, False)[0] if memory else lambda: st[-1 - k]
+            return lambda: st.append(get())
+        if op in NUMBERS:
+            return lambda: st.append(NUMBERS[op])
+        if op in ('fst', 'fstp'):
+            put = self.fmem(rest, False)[1] if memory else lambda v: st.__setitem__(-1 - k, v)
+
+            def store():
+                put(st[-1])
+                if op == 'fstp':
+                    st.pop()
+            return store
+        if op in ONE:
+            return lambda: st.append(ONE[op](st.pop()))
+        if op == 'fpatan':
+            return lambda: st.append((lambda x, y: math.atan2(y, x))(st.pop(), st.pop()))
+        if op == 'fxch':
+            def swap():
+                st[-1], st[-1 - k] = st[-1 - k], st[-1]
+            return swap
+        # fiadd takes a whole number from memory, faddp drops the top afterwards
+        whole = op.startswith('fi')
+        name = 'f' + op[2:] if whole else op
+        drop = name.endswith('p') and name[:-1] in FLOAT
+        name = name[:-1] if drop else name
+        if name in FLOAT:
+            f = FLOAT[name]
+            get = (self.fmem(rest, True) if whole else self.fmem(rest, False)[0]) if memory else lambda: st[-1 - k]
+            if not memory and rest.endswith(', st'):
+                def into():
+                    st[-1 - k] = f(st[-1 - k], st[-1])
+                    if drop:
+                        st.pop()
+                return into
 
             def calc():
                 b = get()
                 st[-1] = f(st[-1], b)
             return calc
-        if op in ('fcom', 'fcomp') and 'ptr' in rest:
-            get = self.fmem(rest, False)[0]
+        drops = {'fcom': 0, 'fcomp': 1, 'fcompp': 2, 'fucom': 0, 'fucomp': 1, 'fucompp': 2, 'ftst': 0}
+        if name in drops:
+            get = ((self.fmem(rest, True) if whole else self.fmem(rest, False)[0]) if memory
+                   else (lambda: 0.0) if name == 'ftst' else lambda: st[-1 - (k if rest else 1)])
 
             def compare():
-                a, b = st.pop() if op == 'fcomp' else st[-1], get()
-                self.sw = 0x100 if a < b else 0x4000 if a == b else 0
+                a, b = st[-1], get()
+                self.sw = 0x100 if a < b else 0x4000 if a == b else 0 if a > b else 0x4500
+                del st[len(st) - drops[name]:]
             return compare
-        if op == 'fnstsw' and rest == 'ax':
-            return lambda: self.r.__setitem__('eax', self.r['eax'] & 0xffff0000 | self.sw)
         raise NotImplementedError('at 0x%x: %s' % (at, t))
 
     # ----- instructions -----
@@ -244,7 +303,8 @@ class Exe:
             self.relist(at)
         t = self.code.get(at)
         if t is None:
-            raise RuntimeError('0x%x holds no code (a Windows call or a wrong address?)' % at)
+            raise RuntimeError('0x%x calls %s' % (self.came, 'the Windows function %s: hook it by that name' % self.windows[at]
+                               if at in self.windows else 'through an empty pointer' if at < 0x1000 else '0x%x, which holds no code' % at))
         op, _, rest = t.partition(' ')
         parts = [p.strip() for p in rest.split(',')] if rest else []
         r = self.r
@@ -295,6 +355,30 @@ class Exe:
         if op == 'jecxz':
             to = int(parts[0], 16)
             return lambda: to if r['ecx'] == 0 else None
+        if op in ('loop', 'loope', 'loopne'):
+            to = int(parts[0], 16)
+
+            def loop():
+                r['ecx'] = r['ecx'] - 1 & M32
+                return to if r['ecx'] and (op == 'loop' or self.z == (op == 'loope')) else None
+            return loop
+        if op in ('pushal', 'popal'):
+            def every():
+                if op == 'pushal':
+                    was = dict(r)
+                    for name in R32:
+                        push(was[name])
+                else:
+                    for name in reversed(R32):
+                        v = pop()
+                        if name != 'esp':
+                            r[name] = v
+            return every
+        if op == 'sahf':
+            def sahf():
+                v = r['eax'] >> 8
+                self.c, self.p, self.z, self.s = (bool(v >> i & 1) for i in (0, 2, 6, 7))
+            return sahf
         if op == 'push':
             n, get, _ = self.operand(parts[0], 4)
             return lambda: push(get())
@@ -353,6 +437,31 @@ class Exe:
             return lambda: put(self.sub(0, get(), n))
         if op == 'not':
             return lambda: put(~get())
+        if op in ('shld', 'shrd'):
+            count = self.operand(parts[2])[1]
+
+            def double():
+                c = count() & 31
+                if c:
+                    a, b = (get(), get2()) if op == 'shld' else (get2(), get())
+                    both = a << 8 * n | b
+                    self.c = bool(both >> (16 * n - c if op == 'shld' else c - 1) & 1)
+                    put(self.result(both >> (8 * n - c if op == 'shld' else c), n))
+            return double
+        if op in ('rcl', 'rcr'):
+            count = get2 if len(parts) > 1 else lambda: 1
+
+            def through():
+                # the carry is one bit more
+                bits, v = 8 * n + 1, get() | int(self.c) << 8 * n
+                c = (count() & 31) % bits
+                c = c if op == 'rcl' else -c % bits
+                v = (v << c | v >> bits - c) & (1 << bits) - 1
+                self.c = bool(v >> 8 * n)
+                put(v)
+            return through
+        if op.startswith('cmov') and op[4:] in ALL:
+            return lambda: put(get2() if self.test(op[4:]) else get())
         if op in ('shl', 'shr', 'sar', 'rol', 'ror'):
             count = get2 if len(parts) > 1 else lambda: 1
             return lambda: self.shift(op, get, put, n, count() & 31)
@@ -478,7 +587,10 @@ class Exe:
             if do is None:
                 do = self.ready[at] = self.compile(at)
             to = do()
-            at = self.after(at) if to is None else to
+            if to is None:
+                at = self.after(at)
+            else:
+                self.came, at = at, to
         raise RuntimeError('still running after %d instructions, now at 0x%x' % (self.limit, at))
 
 
@@ -488,6 +600,8 @@ CC = {'e': lambda x: x.z, 'ne': lambda x: not x.z, 's': lambda x: x.s, 'o': lamb
       'g': lambda x: not x.z and x.s == x.o}
 FLOAT = {'fadd': lambda a, b: a + b, 'fsub': lambda a, b: a - b, 'fsubr': lambda a, b: b - a,
          'fmul': lambda a, b: a * b, 'fdiv': lambda a, b: a / b, 'fdivr': lambda a, b: b / a}
+ONE = {'fchs': lambda a: -a, 'fabs': abs, 'fsqrt': math.sqrt, 'fsin': math.sin, 'fcos': math.cos}
+NUMBERS = {'fld1': 1.0, 'fldz': 0.0, 'fldpi': math.pi, 'fldln2': math.log(2), 'fldl2e': 1 / math.log(2)}
 ALL = set(CC) | {'ns', 'no', 'np'}
 
 

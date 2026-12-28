@@ -30,8 +30,9 @@ public final class Looks {
     interface Figure {
         /**
          * Begin afresh, always the same (seed, place, view, neighbours), and put the figure into this state for longer
-         * than it is watched; USUAL for none. A state that makes it wander or the screen follow needs it held in place. Returns where the figure is, in pixels of the picture that next() gives:
-         * the figure and what floats above it, no panel, badge or button.
+         * than it is watched; USUAL for none. A state that makes it wander or the screen follow needs it held in place.
+         * Returns where the figure is, in pixels of the picture that next() gives: the figure and what floats above it,
+         * no panel, badge or button.
          */
         Rectangle start(String state);
 

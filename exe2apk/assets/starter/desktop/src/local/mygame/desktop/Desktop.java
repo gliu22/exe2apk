@@ -6,6 +6,7 @@ import java.awt.image.RescaleOp;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,7 +27,8 @@ public final class Desktop implements Platform {
     final Map<String, String> stored = new HashMap<>();
     private final Map<String, BufferedImage> images = new HashMap<>();
     private int shade = 1;
-    private Shape oldClip;
+    private final ArrayDeque<Object> clips = new ArrayDeque<>();
+    private static final Object NONE = new Object();
 
     Desktop(File assets, int width, int height, int zoom) {
         this.assets = assets;
@@ -111,11 +113,15 @@ public final class Desktop implements Platform {
     @Override public void setShade(int level) { shade = Math.max(1, Math.min(15, level)); }
 
     @Override public void clip(int x, int y, int w, int h) {
-        oldClip = g.getClip();
+        clips.push(g.getClip() == null ? NONE : g.getClip());
         g.clipRect(x, y, w, h);
     }
 
-    @Override public void unclip() { g.setClip(oldClip); }
+    @Override public void unclip() {
+        Object before = clips.pop();
+        g.setClip(before == NONE ? null : (Shape) before);
+    }
+
     @Override public void setSoundVolume(float volume) { }
     @Override public void unloadImage(String name) { images.remove(name); }
     @Override public void quit() { quit = true; }

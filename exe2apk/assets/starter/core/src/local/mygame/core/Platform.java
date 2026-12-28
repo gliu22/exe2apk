@@ -42,7 +42,7 @@ public interface Platform {
     /** Darken the pictures drawn from now on: 1 as they are, 15 nearly black. Text and filled boxes are not affected. */
     void setShade(int level);
 
-    /** Draw only inside this rectangle until unclip. */
+    /** Draw only inside this rectangle until unclip; one inside another leaves what both share. */
     void clip(int x, int y, int w, int h);
 
     void unclip();

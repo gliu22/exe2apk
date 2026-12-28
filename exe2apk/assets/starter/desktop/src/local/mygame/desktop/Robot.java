@@ -32,6 +32,7 @@ public final class Robot {
     }
 
     int games, actions, ended;
+    private boolean whole;
     /** Each kind of problem: how often, and the first place it was seen. */
     final Map<String, Integer> count = new TreeMap<>();
     final Map<String, String> first = new TreeMap<>();
@@ -54,6 +55,7 @@ public final class Robot {
     }
 
     Robot play(Player p, long firstSeed, int howMany, int most, int stuckAfter) {
+        whole = true;
         for (long seed = firstSeed; seed < firstSeed + howMany; seed++) {
             Random r = new Random(seed);
             int same = 0, step = 0;
@@ -159,7 +161,8 @@ public final class Robot {
     }
 
     boolean report() {
-        System.out.println("robot: " + games + " games, " + actions + " actions, " + ended + " ended by the rules");
+        System.out.println("robot: " + games + " games, " + actions + " actions, " + ended + " ended by the rules"
+                + (whole && ended == 0 ? " (does over() tell of every ending? then no ending was tried)" : ""));
         for (String k : count.keySet()) System.out.println("  FOUND " + count.get(k) + " x " + first.get(k));
         return count.isEmpty();
     }
